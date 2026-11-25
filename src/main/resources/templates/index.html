@@ -1,12 +1,18 @@
 <!DOCTYPE html>
-<html lang="pt-br" xmlns:th="http://www.thymeleaf.org" xmlns="http://www.w3.org/1999/html">
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <title>Início - Painel de Controle</title>
 
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        function obterTemaCookie() {
+            const cookie = document.cookie.split('; ').find(row => row.startsWith('app_theme='));
+            return cookie ? cookie.split('=')[1] : 'light';
+        }
+
+        const savedTheme = obterTemaCookie();
         document.documentElement.setAttribute('data-theme', savedTheme);
+        document.documentElement.setAttribute('data-bs-theme', savedTheme);
     </script>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -54,15 +60,23 @@
             <i class="bi bi-people-fill"></i>
             <span>Clientes</span>
         </a>
-        <a th:href="@{/avaliacao}" class="nav-link-custom text-uppercase">
+        <a th:href="@{/avaliacao}"
+           class="nav-link-custom text-uppercase"
+           sec:authorize="hasAnyAuthority('ADMIN', 'ROLE_ADMIN', 'SYSADMIN', 'ROLE_SYSADMIN', 'CLIENT', 'ROLE_CLIENT')">
             <i class="bi bi-star-fill"></i>
             <span>Avaliações</span>
         </a>
-        <a href="http://localhost:5500/report-service-interface/index.html" class="nav-link-custom text-uppercase" sec:authorize="hasAuthority('Admin')" lass="nav-item active">
-                <i class="bi bi-bar-chart-line-fill"></i>
-                <span>RELATÓRIOS</span>
+        <a href="http://localhost:5500/report-service-interface/index.html"
+           class="nav-link-custom text-uppercase"
+           data-admin-only
+           style="display: none;">
+            <i class="bi bi-bar-chart-line-fill"></i>
+            <span>RELATÓRIOS</span>
         </a>
-        <a href="http://localhost:5500/auth-service-interface/index.html" class="nav-link-custom text-uppercase" sec:authorize="hasAuthority('Admin')">
+        <a href="http://localhost:5500/auth-service-interface/index.html"
+           class="nav-link-custom text-uppercase"
+           data-admin-only
+           style="display: none;">
             <i class="bi bi-shield-lock-fill"></i>
             <span>Sysadmin</span>
         </a>
@@ -143,7 +157,8 @@
             </div>
         </div>
 
-        <div class="d-flex align-items-center gap-3 mb-5">
+        <div class="d-flex align-items-center gap-3 mb-5"
+             th:if="${usuarioRole == null or !#strings.containsIgnoreCase(usuarioRole, 'CLIENT')}">
             <h4 class="fw-300 mb-0" style="font-size: 22px">Ações Rápidas</h4>
             <div class="vr"></div>
 
@@ -484,15 +499,20 @@
         }
     }
 
+    function salvarTemaCookie(theme) {
+        document.cookie = `app_theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+
     // Sincroniza o ícone ao carregar a página
-    atualizarIconesTema(document.documentElement.getAttribute('data-theme'));
+    atualizarIconesTema(document.documentElement.getAttribute('data-theme') || 'light');
 
     themeToggleBtn.addEventListener('click', () => {
         const currentTheme = document.documentElement.getAttribute('data-theme');
         const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
 
         document.documentElement.setAttribute('data-theme', newTheme);
-        localStorage.setItem('theme', newTheme);
+        document.documentElement.setAttribute('data-bs-theme', newTheme);
+        salvarTemaCookie(newTheme);
         atualizarIconesTema(newTheme);
     });
 
@@ -501,6 +521,45 @@
         localStorage.removeItem('token');
         sessionStorage.clear();
     }
+
+    function controlarMenusAdminSidebar() {
+        let isAdmin = false;
+
+        const roleEl = document.querySelector('.user-role');
+        if (roleEl) {
+            const roleTexto = roleEl.textContent.trim().replace(/^ROLE_/i, '').toUpperCase();
+            if (roleTexto === 'ADMIN' || roleTexto === 'SYSADMIN') {
+                isAdmin = true;
+            }
+        }
+
+        if (!isAdmin) {
+            const cookie = document.cookie.split('; ').find(row => row.startsWith('jwt_token='));
+            if (cookie) {
+                try {
+                    const token = cookie.split('=')[1];
+                    const payload = JSON.parse(atob(token.split('.')[1]));
+                    const roles = Array.isArray(payload.roles) ? payload.roles : [];
+                    isAdmin = roles.some(r => {
+                        const roleName = (typeof r === 'object' ? (r.name ?? r.authority) : String(r))
+                            .replace(/^ROLE_/i, '')
+                            .toUpperCase();
+                        return roleName === 'ADMIN' || roleName === 'SYSADMIN';
+                    });
+                } catch (_) {}
+            }
+        }
+
+        document.querySelectorAll('[data-admin-only]').forEach(el => {
+            if (isAdmin) {
+                el.style.display = '';
+            } else {
+                el.remove();
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', controlarMenusAdminSidebar);
 </script>
 
 </body>

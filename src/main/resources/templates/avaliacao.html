@@ -6,7 +6,12 @@
     <title>Avaliações</title>
 
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        function obterTemaCookie() {
+            const cookie = document.cookie.split('; ').find(row => row.startsWith('app_theme='));
+            return cookie ? cookie.split('=')[1] : 'light';
+        }
+
+        const savedTheme = obterTemaCookie();
         document.documentElement.setAttribute('data-theme', savedTheme);
         document.documentElement.setAttribute('data-bs-theme', savedTheme);
     </script>
@@ -82,11 +87,17 @@
             <i class="bi bi-star-fill"></i>
             <span>Avaliações</span>
         </a>
-        <a href="http://localhost:5500/report-service-interface/index.html" class="nav-link-custom text-uppercase" sec:authorize="hasAuthority('Admin')">
+        <a href="http://localhost:5500/report-service-interface/index.html"
+           class="nav-link-custom text-uppercase"
+           data-admin-only
+           style="display: none;">
             <i class="bi bi-bar-chart-line-fill"></i>
             <span>RELATÓRIOS</span>
         </a>
-        <a href="http://localhost:5500/auth-service-interface/index.html" class="nav-link-custom text-uppercase" sec:authorize="hasAuthority('Admin')">
+        <a href="http://localhost:5500/auth-service-interface/index.html"
+           class="nav-link-custom text-uppercase"
+           data-admin-only
+           style="display: none;">
             <i class="bi bi-shield-lock-fill"></i>
             <span>Sysadmin</span>
         </a>
@@ -137,7 +148,10 @@
                 </div>
             </form>
 
-            <button class="btn btn-orange text-uppercase" data-bs-toggle="modal" data-bs-target="#modalCriarAvaliacao">
+            <button class="btn btn-orange text-uppercase"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalCriarAvaliacao"
+                    th:if="${usuarioRole != null and #strings.containsIgnoreCase(usuarioRole, 'CLIENT')}">
                 Nova Avaliação
             </button>
 
@@ -153,7 +167,10 @@
                     <th>Título</th>
                     <th>Data</th>
                     <th>Nota</th>
-                    <th class="text-end">Ações</th>
+                    <th class="text-end"
+                        th:if="${usuarioRole != null and #strings.containsIgnoreCase(usuarioRole, 'CLIENT')}">
+                        Ações
+                    </th>
                 </tr>
                 </thead>
                 <tbody>
@@ -176,15 +193,16 @@
                               th:classappend="${avaliacao.nota <= 1 ? 'badge-vermelho' : (avaliacao.nota <= 3 ? 'badge-amarelo' : 'badge-verde')}"
                               th:text="${#numbers.formatDecimal(avaliacao.nota, 1, 0) + ' / 5'}"></span>
                     </td>
-                    <td class="text-end">
+                    <td class="text-end"
+                        th:if="${usuarioRole != null and #strings.containsIgnoreCase(usuarioRole, 'CLIENT')}">
                         <button class="btn btn-sm btn-outline-secondary me-2" title="Editar"
                                 data-bs-toggle="modal" data-bs-target="#modalEditarAvaliacao"
                                 th:attr="data-id=${avaliacao.id},
-                                         data-venda=${avaliacao.venda.id},
-                                         data-titulo=${avaliacao.titulo},
-                                         data-descricao=${avaliacao.descricao},
-                                         data-datacriacao=${avaliacao.dataCriacao},
-                                         data-nota=${avaliacao.nota}">
+                     data-venda=${avaliacao.venda.id},
+                     data-titulo=${avaliacao.titulo},
+                     data-descricao=${avaliacao.descricao},
+                     data-datacriacao=${avaliacao.dataCriacao},
+                     data-nota=${avaliacao.nota}">
                             <i class="bi bi-pencil-fill"></i>
                         </button>
                         <button type="button" class="btn btn-sm btn-outline-danger" title="Excluir"
@@ -337,7 +355,7 @@
 </div>
 
 <!-- MODAL CRIAR -->
-<div th:fragment="modalCriar" class="modal fade" id="modalCriarAvaliacao" tabindex="-1" aria-hidden="true">
+<div th:fragment="modalCriar" class="modal fade" id="modalCriarAvaliacao" tabindex="-1" aria-hidden="true" sec:authorize="hasAnyAuthority('ROLE_CLIENT', 'CLIENT')">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content shadow-lg border-0" style="border-radius: 16px; padding: 6px; background-color: #ffffff;">
             <div style="border: 1.6px solid #14213d; border-radius: 12px; height: 100%;">
@@ -400,7 +418,7 @@
     </div>
 </div>
 
-<div th:fragment="modalEditar" class="modal fade" id="modalEditarAvaliacao" tabindex="-1" aria-hidden="true">
+<div th:fragment="modalEditar" class="modal fade" id="modalEditarAvaliacao" tabindex="-1" aria-hidden="true" sec:authorize="hasAnyAuthority('ROLE_CLIENT', 'CLIENT')">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content shadow-lg border-0" style="border-radius: 16px; padding: 6px; background-color: #ffffff;">
             <div style="border: 1.6px solid #14213d; border-radius: 12px; height: 100%;">
@@ -479,19 +497,18 @@
         iconSun.style.display = theme === 'dark' ? 'block' : 'none';
     }
 
-    atualizarIconesTema(document.documentElement.getAttribute('data-theme'));
+    atualizarIconesTema(document.documentElement.getAttribute('data-theme') || 'light');
 
-    if (themeToggleBtn) {
-        themeToggleBtn.addEventListener('click', () => {
-            const currentTheme = document.documentElement.getAttribute('data-theme');
-            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    themeToggleBtn.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
 
-            document.documentElement.setAttribute('data-theme', newTheme);
-            document.documentElement.setAttribute('data-bs-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
-            atualizarIconesTema(newTheme);
+        document.documentElement.setAttribute('data-theme', newTheme);
+        document.documentElement.setAttribute('data-bs-theme', newTheme);
+        salvarTemaCookie(newTheme);
+        atualizarIconesTema(newTheme);
         });
-    }
+
 
     function limparDadosLocais() {
         localStorage.removeItem('token');
@@ -626,6 +643,45 @@
             btnSearch.style.setProperty('border-color', isDark ? '#263554' : '#000', 'important');
         });
     }
+
+    function controlarMenusAdminSidebar() {
+        let isAdmin = false;
+
+        const roleEl = document.querySelector('.user-role');
+        if (roleEl) {
+            const roleTexto = roleEl.textContent.trim().replace(/^ROLE_/i, '').toUpperCase();
+            if (roleTexto === 'ADMIN' || roleTexto === 'SYSADMIN') {
+                isAdmin = true;
+            }
+        }
+
+        if (!isAdmin) {
+            const cookie = document.cookie.split('; ').find(row => row.startsWith('jwt_token='));
+            if (cookie) {
+                try {
+                    const token = cookie.split('=')[1];
+                    const payload = JSON.parse(atob(token.split('.')[1]));
+                    const roles = Array.isArray(payload.roles) ? payload.roles : [];
+                    isAdmin = roles.some(r => {
+                        const roleName = (typeof r === 'object' ? (r.name ?? r.authority) : String(r))
+                            .replace(/^ROLE_/i, '')
+                            .toUpperCase();
+                        return roleName === 'ADMIN' || roleName === 'SYSADMIN';
+                    });
+                } catch (_) {}
+            }
+        }
+
+        document.querySelectorAll('[data-admin-only]').forEach(el => {
+            if (isAdmin) {
+                el.style.display = '';
+            } else {
+                el.remove();
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', controlarMenusAdminSidebar);
 </script>
 
 </body>

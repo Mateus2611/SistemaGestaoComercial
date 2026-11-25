@@ -6,7 +6,12 @@
     <title>Orçamentos</title>
 
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        function obterTemaCookie() {
+            const cookie = document.cookie.split('; ').find(row => row.startsWith('app_theme='));
+            return cookie ? cookie.split('=')[1] : 'light';
+        }
+
+        const savedTheme = obterTemaCookie();
         document.documentElement.setAttribute('data-theme', savedTheme);
         document.documentElement.setAttribute('data-bs-theme', savedTheme);
     </script>
@@ -113,15 +118,23 @@
             <i class="bi bi-people-fill"></i>
             <span>Clientes</span>
         </a>
-        <a th:href="@{/avaliacao}" class="nav-link-custom text-uppercase">
+        <a th:href="@{/avaliacao}"
+           class="nav-link-custom text-uppercase"
+           sec:authorize="hasAnyAuthority('ADMIN', 'ROLE_ADMIN', 'SYSADMIN', 'ROLE_SYSADMIN', 'CLIENT', 'ROLE_CLIENT')">
             <i class="bi bi-star-fill"></i>
             <span>Avaliações</span>
         </a>
-        <a href="http://localhost:5500/report-service-interface/index.html" class="nav-link-custom text-uppercase" sec:authorize="hasAuthority('Admin')">
+        <a href="http://localhost:5500/report-service-interface/index.html"
+           class="nav-link-custom text-uppercase"
+           data-admin-only
+           style="display: none;">
             <i class="bi bi-bar-chart-line-fill"></i>
             <span>RELATÓRIOS</span>
         </a>
-        <a href="http://localhost:5500/auth-service-interface/index.html" class="nav-link-custom text-uppercase" sec:authorize="hasAuthority('Admin')">
+        <a href="http://localhost:5500/auth-service-interface/index.html"
+           class="nav-link-custom text-uppercase"
+           data-admin-only
+           style="display: none;">
             <i class="bi bi-shield-lock-fill"></i>
             <span>Sysadmin</span>
         </a>
@@ -555,19 +568,18 @@
         iconSun.style.display = theme === 'dark' ? 'block' : 'none';
     }
 
-    atualizarIconesTema(document.documentElement.getAttribute('data-theme'));
+    atualizarIconesTema(document.documentElement.getAttribute('data-theme') || 'light');
 
-    if (themeToggleBtn) {
-        themeToggleBtn.addEventListener('click', () => {
-            const currentTheme = document.documentElement.getAttribute('data-theme');
-            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    themeToggleBtn.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
 
-            document.documentElement.setAttribute('data-theme', newTheme);
-            document.documentElement.setAttribute('data-bs-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
-            atualizarIconesTema(newTheme);
+        document.documentElement.setAttribute('data-theme', newTheme);
+        document.documentElement.setAttribute('data-bs-theme', newTheme);
+        salvarTemaCookie(newTheme);
+        atualizarIconesTema(newTheme);
         });
-    }
+
 
     function limparDadosLocais() {
         localStorage.removeItem('token');
@@ -848,6 +860,45 @@
         tbody.innerHTML = '';
         linhas.forEach(linha => tbody.appendChild(linha));
     }
+
+    function controlarMenusAdminSidebar() {
+        let isAdmin = false;
+
+        const roleEl = document.querySelector('.user-role');
+        if (roleEl) {
+            const roleTexto = roleEl.textContent.trim().replace(/^ROLE_/i, '').toUpperCase();
+            if (roleTexto === 'ADMIN' || roleTexto === 'SYSADMIN') {
+                isAdmin = true;
+            }
+        }
+
+        if (!isAdmin) {
+            const cookie = document.cookie.split('; ').find(row => row.startsWith('jwt_token='));
+            if (cookie) {
+                try {
+                    const token = cookie.split('=')[1];
+                    const payload = JSON.parse(atob(token.split('.')[1]));
+                    const roles = Array.isArray(payload.roles) ? payload.roles : [];
+                    isAdmin = roles.some(r => {
+                        const roleName = (typeof r === 'object' ? (r.name ?? r.authority) : String(r))
+                            .replace(/^ROLE_/i, '')
+                            .toUpperCase();
+                        return roleName === 'ADMIN' || roleName === 'SYSADMIN';
+                    });
+                } catch (_) {}
+            }
+        }
+
+        document.querySelectorAll('[data-admin-only]').forEach(el => {
+            if (isAdmin) {
+                el.style.display = '';
+            } else {
+                el.remove();
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', controlarMenusAdminSidebar);
 </script>
 
 </body>

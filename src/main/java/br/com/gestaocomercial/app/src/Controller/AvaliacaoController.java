@@ -18,7 +18,7 @@ import java.util.List;
 
 @Controller
 @RequestMapping("/avaliacao")
-@PreAuthorize("hasAuthority('ROLE_ADMIN')")
+@PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ADMIN', 'ROLE_SYSADMIN', 'SYSADMIN', 'ROLE_CLIENT', 'CLIENT')")
 public class AvaliacaoController {
 
     @Autowired
@@ -81,12 +81,14 @@ public class AvaliacaoController {
     }
 
     @PostMapping("/create")
+    @PreAuthorize("hasAnyAuthority('ROLE_CLIENT', 'CLIENT')")
     public String create(@ModelAttribute("novaAvaliacao") Avaliacao avaliacao) {
         _avaliacaoService.Criar(avaliacao);
         return "redirect:/avaliacao";
     }
 
     @PostMapping("/update")
+    @PreAuthorize("hasAnyAuthority('ROLE_CLIENT', 'CLIENT')")
     public String update(@ModelAttribute("avaliacao") Avaliacao avaliacao, RedirectAttributes redirectAttributes) {
         try {
             _avaliacaoService.Atualizar(avaliacao);
@@ -98,6 +100,7 @@ public class AvaliacaoController {
     }
 
     @PostMapping("/delete/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_CLIENT', 'CLIENT')")
     public String delete(@PathVariable("id") Integer id, RedirectAttributes redirectAttributes) {
         try {
             _avaliacaoService.Excluir(id);
