@@ -24,7 +24,7 @@ public class GlobalUserAdvice {
         if (auth != null && auth.isAuthenticated() && !auth.getAuthorities().isEmpty()) {
             return auth.getAuthorities().stream()
                     .map(GrantedAuthority::getAuthority)
-                    .map(role -> role.replace("ROLE_", "")) // Remove o prefixo ROLE_ para exibição limpa
+                    .map(role -> role.replace("ROLE_", ""))
                     .findFirst()
                     .orElse("USER");
         }

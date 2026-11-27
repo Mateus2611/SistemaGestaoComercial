@@ -29,7 +29,6 @@ public class ReportSyncListener {
                     .retrieve()
                     .toBodilessEntity();
         } catch (Exception e) {
-            // Loga a falha para posterior reenvio via carga inicial/reconciliação
             log.error("Falha ao sincronizar com api-report no endpoint {}: {}", event.endpoint(), e.getMessage());
         }
     }

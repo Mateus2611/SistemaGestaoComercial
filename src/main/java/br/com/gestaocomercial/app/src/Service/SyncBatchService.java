@@ -33,7 +33,7 @@ public class SyncBatchService {
     @Autowired private IVendaRepository vendaRepo;
     @Autowired private IAvaliacaoRepository avaliacaoRepo;
 
-    @Scheduled(fixedDelayString = "${sync.report.intervalo-ms:1800000}", initialDelay = 60000)
+    @Scheduled(fixedDelayString = "${sync.report.intervalo-ms:1800000}", initialDelay = 3000)
     @Transactional(readOnly = true)
     public String executarSincronizacaoCompleta() {
         try {

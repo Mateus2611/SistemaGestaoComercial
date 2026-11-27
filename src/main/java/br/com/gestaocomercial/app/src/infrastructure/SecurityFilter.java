@@ -43,7 +43,6 @@ public class SecurityFilter extends OncePerRequestFilter {
                 Algorithm algorithm = Algorithm.HMAC256(secret);
 
                 DecodedJWT decodedJWT = JWT.require(algorithm)
-                        .withIssuer(issuer)
                         .build()
                         .verify(token);
 
