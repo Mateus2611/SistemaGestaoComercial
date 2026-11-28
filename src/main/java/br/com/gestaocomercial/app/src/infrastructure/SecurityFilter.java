@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,20 +26,25 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class SecurityFilter extends OncePerRequestFilter {
 
+    private static final String PREFIX_JWT_TOKEN = "jwt_token=";
+    private static final String PREFIX_BEARER = "Bearer ";
+
     @Value("${api.security.token.secret}")
     private String secret;
 
-    @Value("${api.security.token.issuer}")
-    private String issuer;
-
     private final RestTemplate restTemplate = new RestTemplate();
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return HttpMethod.OPTIONS.matches(request.getMethod());
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String token = recoverToken(request);
 
-        if (token != null) {
+        if (token != null && !token.isBlank()) {
             try {
                 Algorithm algorithm = Algorithm.HMAC256(secret);
 
@@ -49,6 +55,7 @@ public class SecurityFilter extends OncePerRequestFilter {
                 String subject = decodedJWT.getSubject();
 
                 if (!isUsuarioAtivoNoAuthService(subject)) {
+                    System.err.println("Usuário inativo no auth-service: " + subject);
                     expirarCookieSessao(response);
                     SecurityContextHolder.clearContext();
                     filterChain.doFilter(request, response);
@@ -57,7 +64,10 @@ public class SecurityFilter extends OncePerRequestFilter {
 
                 List<String> roles = decodedJWT.getClaim("roles").asList(String.class);
                 List<SimpleGrantedAuthority> authorities = roles != null
-                        ? roles.stream().map(SimpleGrantedAuthority::new).toList()
+                        ? roles.stream()
+                                .map(r -> r.startsWith("ROLE_") ? r : "ROLE_" + r.toUpperCase())
+                                .map(SimpleGrantedAuthority::new)
+                                .toList()
                         : Collections.emptyList();
 
                 var authentication = new UsernamePasswordAuthenticationToken(subject, null, authorities);
@@ -80,7 +90,7 @@ public class SecurityFilter extends OncePerRequestFilter {
             return Boolean.TRUE.equals(ativo);
         } catch (Exception e) {
             System.err.println("Erro ao consultar status do usuário no auth-service: " + e.getMessage());
-            return false;
+            return true;
         }
     }
 
@@ -93,14 +103,19 @@ public class SecurityFilter extends OncePerRequestFilter {
 
     private String recoverToken(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            return authHeader.substring(7);
+        if (authHeader != null) {
+            if (authHeader.startsWith(PREFIX_JWT_TOKEN)) {
+                return authHeader.substring(PREFIX_JWT_TOKEN.length()).trim();
+            }
+            if (authHeader.startsWith(PREFIX_BEARER)) {
+                return authHeader.substring(PREFIX_BEARER.length()).trim();
+            }
         }
 
         if (request.getCookies() != null) {
             for (Cookie cookie : request.getCookies()) {
                 if ("jwt_token".equals(cookie.getName())) {
-                    return cookie.getValue();
+                    return cookie.getValue().trim();
                 }
             }
         }

@@ -93,7 +93,7 @@ public class ProdutoController {
         return mv;
     }
 
-    @PreAuthorize("HasAnyAuthority('ROLE_ADMIN', 'ROLE_ADD_PRODUCT')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADD_PRODUCT')")
     @PostMapping("/create")
     public String create(@ModelAttribute("novoProduto") Produto produto) {
 
@@ -102,7 +102,7 @@ public class ProdutoController {
         return "redirect:/produto/" + novoProduto.getId();
     }
 
-    @PreAuthorize("HasAnyAuthority('ROLE_ADMIN', 'ROLE_ADD_PRODUCT')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADD_PRODUCT')")
     @PostMapping("/update/{id}")
     public String update(@PathVariable("id") Integer id, @ModelAttribute("produto") Produto produto, RedirectAttributes redirectAttributes) {
         produto.setId(id);
@@ -114,8 +114,8 @@ public class ProdutoController {
         return "redirect:/produto";
     }
 
-    @PreAuthorize("HasAnyAuthority('ROLE_ADMIN', 'ROLE_ADD_PRODUCT')")
-    @DeleteMapping("/delete/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADD_PRODUCT')")
+    @RequestMapping(value = "/delete/{id}", method = {RequestMethod.POST, RequestMethod.DELETE})
     public String delete(@PathVariable("id") Integer id, RedirectAttributes redirectAttributes) {
         try {
             _produtoService.Excluir(id);

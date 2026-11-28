@@ -31,12 +31,13 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/css/**", "/js/**", "/img/**", "/fonts/**", "/images/**", "/admin/sync/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/css/**", "/js/**", "/img/**", "/fonts/**", "/images/**", "/admin/sync/**", "/error").permitAll()
                         .anyRequest().authenticated()
                 )
                 .logout(logout -> logout
                         .logoutUrl("/logout")
-                        .deleteCookies("token", "access_token", "jwt", "JSESSIONID")
+                        .deleteCookies("jwt_token", "token", "access_token", "jwt", "JSESSIONID")
                         .clearAuthentication(true)
                         .logoutSuccessUrl(loginUrl)
                         .permitAll()
